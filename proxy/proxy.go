@@ -483,6 +483,7 @@ type Proxy struct {
 	fadein                   *fadeIn
 	healthyEndpoints         *healthyEndpoints
 	roundTripper             http.RoundTripper
+	h2RoundTripper           http.RoundTripper
 	h2cRoundTripper          http.RoundTripper
 	priorityRoutes           []PriorityRoute
 	flags                    Flags
@@ -852,6 +853,9 @@ func WithParams(p Params) *Proxy {
 		}
 	}
 
+	h2Tr := tr.Clone()
+	h2Tr.Protocols = new(http.Protocols)
+	h2Tr.Protocols.SetHTTP2(true)
 	h2cTr := newTransport(p)
 	h2cTr.Protocols = new(http.Protocols)
 	h2cTr.Protocols.SetUnencryptedHTTP2(true)
@@ -867,6 +871,7 @@ func WithParams(p Params) *Proxy {
 				select {
 				case <-ticker.C:
 					tr.CloseIdleConnections()
+					h2Tr.CloseIdleConnections()
 					h2cTr.CloseIdleConnections()
 				case <-quit:
 					return
@@ -917,6 +922,7 @@ func WithParams(p Params) *Proxy {
 		},
 		healthyEndpoints:         healthyEndpointsChooser,
 		roundTripper:             p.CustomHttpRoundTripperWrap(tr),
+		h2RoundTripper:           p.CustomHttpRoundTripperWrap(h2Tr),
 		h2cRoundTripper:          p.CustomHttpRoundTripperWrap(h2cTr),
 		priorityRoutes:           p.PriorityRoutes,
 		flags:                    p.Flags,
@@ -1220,6 +1226,9 @@ func (p *Proxy) makeBackendRequest(ctx *context, requestContext stdlibcontext.Co
 
 func (p *Proxy) getRoundTripper(ctx *context, req *http.Request) (http.RoundTripper, error) {
 	switch req.URL.Scheme {
+	case "h2":
+		req.URL.Scheme = "https"
+		return p.h2RoundTripper, nil
 	case "h2c":
 		req.URL.Scheme = "http"
 		return p.h2cRoundTripper, nil

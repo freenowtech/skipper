@@ -7,6 +7,7 @@ import (
 const (
 	endpointSliceServiceNameLabel = "kubernetes.io/service-name"
 	appProtocolH2C                = "kubernetes.io/h2c"
+	appProtocolH2                 = "zalando.org/h2"
 )
 
 // There are [1..N] Kubernetes endpointslices created for a single Kubernetes service.
@@ -47,8 +48,13 @@ func effectiveScheme(p *endpointSlicePort, schemeDefault string, annotationSet b
 	if annotationSet {
 		return schemeDefault
 	}
-	if p != nil && p.AppProtocol == appProtocolH2C {
-		return "h2c"
+	if p != nil {
+		switch p.AppProtocol {
+		case appProtocolH2C:
+			return "h2c"
+		case appProtocolH2:
+			return "h2"
+		}
 	}
 	return schemeDefault
 }
