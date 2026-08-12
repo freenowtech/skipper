@@ -781,6 +781,9 @@ type Options struct {
 	// EnableH2cServer enables h2c (HTTP/2 cleartext) on the incoming listener.
 	EnableH2cServer bool
 
+	// EnableH2Server enables h2 (HTTP/2 over TLS) on the incoming TLS listener.
+	EnableH2Server bool
+
 	// MaxLoopbacks defines the maximum number of loops that the proxy can execute when the routing table
 	// contains loop backends (<loopback>).
 	MaxLoopbacks int
@@ -1595,6 +1598,15 @@ func listenAndServeQuit(
 		srv.Protocols.SetHTTP1(true)
 		srv.Protocols.SetUnencryptedHTTP2(true)
 		log.Info("h2c (HTTP/2 cleartext) enabled on listener")
+	}
+
+	if o.EnableH2Server {
+		if srv.Protocols == nil {
+			srv.Protocols = new(http.Protocols)
+		}
+		srv.Protocols.SetHTTP1(true)
+		srv.Protocols.SetHTTP2(true)
+		log.Info("h2 (HTTP/2 over TLS) enabled on TLS listener")
 	}
 
 	cm := &skpnet.ConnManager{
